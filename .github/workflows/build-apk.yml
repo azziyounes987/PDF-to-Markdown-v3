@@ -1,0 +1,75 @@
+name: Build PDF to Markdown v3 APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "PDF_to_Markdown_v3_Project.zip"
+      - ".github/workflows/build-apk.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract project
+        run: |
+          mkdir app-project
+          unzip -q PDF_to_Markdown_v3_Project.zip -d app-project
+
+      - name: Fix Java and Kotlin versions
+        working-directory: app-project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+          marker = "    defaultConfig {"
+
+          if marker not in s:
+              raise SystemExit("ERROR: defaultConfig not found")
+
+          if "kotlinOptions" not in s:
+              fix = """    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+              s = s.replace(marker, fix + marker, 1)
+
+          p.write_text(s)
+          PY
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        working-directory: app-project
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDF-to-Markdown-v3-APK
+          path: app-project/app/build/outputs/apk/debug/app-debug.apk
