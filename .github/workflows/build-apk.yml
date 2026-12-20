@@ -31,7 +31,20 @@ jobs:
         run: |
           mkdir app-project
           unzip -q PDF_to_Markdown_v3_Project.zip -d app-project
+          
+      - name: Fix source compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
+          p = Path("app-project/app/src/main/java/com/younes/pdftomarkdown/MainActivity.kt")
+          s = p.read_text()
+          s = s.replace("fillViewport = true", "isFillViewport = true")
+          s = re.sub(r'^[ \t]*paragraphSeparator[ \t]*=.*(?:\r?\n|$)', '', s, flags=re.M)
+          p.write_text(s)
+          PY
+          
       - name: Fix Java and Kotlin versions
         working-directory: app-project
         run: |
